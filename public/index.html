@@ -2,14 +2,19 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>乃木トーーーーク！（非公式）</title>
 <style>
   :root { --purple:#7b2d8b; --purple-dark:#5b1f69; --bg:#faf6fc; --card:#fff; --text:#2b2130; --muted:#7a6b80; --danger:#c0392b; }
   * { box-sizing:border-box; }
-  html, body { height:100%; }
+  html, body { height:100%; overscroll-behavior:none; }
+  /* position:fixed で文書自体をスクロール不能にする。iOS Safariはキーボード表示時に
+     レイアウトビューポートを縮めずページを上にスクロールして入力欄を見せようとするため、
+     スクロールできる文書があると画面全体が上にずれる。固定しておけばずれない。
+     高さはJSが visualViewport に合わせて調整し、縮むのはメッセージ欄だけになる。 */
   body { margin:0; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; background:var(--bg); color:var(--text);
-         height:100dvh; display:flex; flex-direction:column; overflow:hidden; }
+         position:fixed; top:0; left:0; right:0; width:100%; height:100dvh;
+         display:flex; flex-direction:column; overflow:hidden; touch-action:manipulation; }
   header { flex:none; background:linear-gradient(135deg,var(--purple),var(--purple-dark)); color:#fff; padding:10px 16px; text-align:center; }
   header h1 { margin:0; font-size:19px; letter-spacing:.05em; line-height:1.25; }
   header p { margin:2px 0 0; font-size:11.5px; opacity:.9; }
@@ -47,7 +52,8 @@
   .topic .t-label { font-size:10.5px; font-weight:700; color:var(--purple); letter-spacing:.1em; }
   .topic .t-text { font-size:15px; font-weight:700; margin:2px 0 0; line-height:1.4; }
   .topic button { flex:none; }
-  #messages { flex:1; min-height:0; overflow-y:auto; padding:6px 2px; display:flex; flex-direction:column; gap:8px; }
+  #messages { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+              padding:6px 2px; display:flex; flex-direction:column; gap:8px; }
   .msg { max-width:80%; padding:9px 13px; border-radius:16px; font-size:15px; line-height:1.5; white-space:pre-wrap; word-break:break-word; }
   .msg.me { align-self:flex-end; background:var(--purple); color:#fff; border-bottom-right-radius:4px; }
   .msg.partner { align-self:flex-start; background:#f0e6f4; border-bottom-left-radius:4px; }
@@ -63,8 +69,14 @@
   dialog::backdrop { background:rgba(43,33,48,.45); }
   dialog h2 { font-size:16px; margin:0 0 12px; }
   dialog .ghost, dialog .danger-ghost { width:100%; margin-top:8px; text-align:left; }
+  /* キーボード表示時（JSが body に .kb-open を付ける。iOSではレイアウト高さが
+     変わらないため max-height メディアクエリでは検知できない）。
+     入力欄と操作ボタンを最優先で残し、フッター等を消してメッセージ欄を広げる */
+  body.kb-open[data-screen="chat"] footer, body.kb-open[data-screen="waiting"] footer { display:none; }
+  body.kb-open header p { display:none; }
+  body.kb-open .topic { padding:6px 10px; }
+  body.kb-open .topic .t-text { font-size:13.5px; }
   @media (max-height:600px) {
-    /* キーボード表示時など高さが小さいときは、入力欄と操作ボタンを最優先で残す */
     body[data-screen="chat"] footer, body[data-screen="waiting"] footer { display:none; }
     body[data-screen="chat"] header p { display:none; }
     .topic { padding:6px 10px; }
@@ -176,12 +188,30 @@
 
 <script>
 'use strict';
-// スマホのキーボードが出ても入力欄が隠れないよう、実際の表示高さに合わせる
+// キーボード表示時のレイアウト安定化。
+// iOS Safariはキーボードでレイアウトビューポートを縮めず、visualViewportだけが
+// 縮んで offsetTop 分パンする。bodyはCSSで position:fixed にして文書スクロールを
+// 封じたうえで、高さを visualViewport.height に、位置を offsetTop 分だけ下げて
+// 実際の表示領域にぴったり合わせる。これでヘッダーと入力欄は動かず、
+// 縮むのはメッセージ欄だけになる。
+const vv = window.visualViewport;
+let fitQueued = false;
 function fitViewport() {
-  if (window.visualViewport) document.body.style.height = window.visualViewport.height + 'px';
+  if (!vv || fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => {
+    fitQueued = false;
+    document.body.style.height = vv.height + 'px';
+    document.body.style.transform = vv.offsetTop ? 'translateY(' + vv.offsetTop + 'px)' : '';
+    // キーボードが出ている間はフッター等を消す（レイアウト高さ基準の
+    // メディアクエリはiOSでは発火しないため、クラスで切り替える）
+    const layoutH = document.documentElement.clientHeight;
+    document.body.classList.toggle('kb-open', vv.height < layoutH * 0.75);
+  });
 }
-if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', fitViewport);
+if (vv) {
+  vv.addEventListener('resize', fitViewport);
+  vv.addEventListener('scroll', fitViewport);
   fitViewport();
 }
 window.addEventListener('orientationchange', () => setTimeout(fitViewport, 100));
@@ -235,7 +265,9 @@ function handle(msg) {
       }
       $('topic-text').textContent = msg.topic;
       addSystem('マッチしました。楽しく話しましょう！');
-      $('message-input').focus();
+      // スマホで勝手にフォーカスするとキーボードや画面スクロールが暴れるため、
+      // マウス操作のときだけ自動フォーカスする
+      if (window.matchMedia('(pointer:fine)').matches) $('message-input').focus();
       break;
     }
     case 'message': addMsg(msg.text, 'partner'); break;
@@ -291,9 +323,8 @@ $('composer').addEventListener('submit', (e) => {
 });
 
 $('topic-btn').addEventListener('click', () => send({ type: 'topic' }));
-$('message-input').addEventListener('focus', () => {
-  setTimeout(() => { $('messages').scrollTop = $('messages').scrollHeight; }, 300);
-});
+// 入力欄フォーカス時の遅延スクロールは画面が跳ねる原因になるため入れない。
+// メッセージ欄は新着時に最下部へ寄せているので、そのままで最新が見える。
 $('next-btn').addEventListener('click', () => { send({ type: 'next' }); show('waiting'); });
 $('block-btn').addEventListener('click', () => { send({ type: 'block' }); show('waiting'); });
 $('leave-btn').addEventListener('click', () => { send({ type: 'leave' }); show('register'); });
