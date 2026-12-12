@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"8.18.0"},"description":"乃木坂46ファン同士の匿名ランダムトーク（非公式）","engines":{"node":">=18"},"name":"nogizaka-random-talk","private":true,"scripts":{"start":"node server.js","test":"node test/simulate.js"},"version":"1.0.0"}
