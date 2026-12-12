@@ -239,7 +239,7 @@ function handle(msg) {
       break;
     }
     case 'message': addMsg(msg.text, 'partner'); break;
-    case 'topic': $('topic-text').textContent = msg.topic; addSystem('新しい話題を引きました'); break;
+    case 'topic': $('topic-text').textContent = msg.topic; break;
     case 'warning': addMsg(msg.message, 'warn'); break;
     case 'partner_left':
       addSystem(msg.reason === 'disconnected' ? '相手の接続が切れました。' : '相手が退出しました。');
