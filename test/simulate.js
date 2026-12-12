@@ -58,6 +58,7 @@ class Client {
     check('トップページが返る', html.includes('乃木トーーーーク！'));
     check('非公式の注意書きがある', html.includes('非公式ファンサイトであり、乃木坂46運営とは関係ありません'));
     check('登録画面（年齢・推しメン）がある', html.includes('年齢（歳）') && html.includes('推しメン'));
+    check('推しメンが現役メンバー選択式（期別）', html.includes('<optgroup label="5期生">') && html.includes('五百城茉央') && html.includes('その他（卒業生など）'));
 
     // 18歳未満は弾かれる
     const kid = new Client('kid'); await kid.open();
@@ -136,6 +137,36 @@ class Client {
     const disc = await a.waitFor('partner_left');
     check('相手の切断が伝わる', disc.reason === 'disconnected');
     a.close();
+
+    // 選択式：違う推し同士は「同じ推し優先」ではマッチしない
+    const c = new Client('C'); await c.open();
+    const d = new Client('D'); await d.open();
+    c.send({ type: 'join', age: 25, oshi: '井上和', pref: 'same', agreed: true });
+    await c.waitFor('waiting');
+    d.send({ type: 'join', age: 25, oshi: '五百城茉央', pref: 'any', agreed: true });
+    await d.waitFor('waiting');
+    await sleep(500);
+    check('違う推しは「同じ推し優先」でマッチしない',
+      !c.msgs.some((m) => m.type === 'matched') && !d.msgs.some((m) => m.type === 'matched'));
+    c.close(); d.close();
+    await sleep(300);
+
+    // 「その他」自由入力：カタカナ／ひらがな＋空白の表記ゆれでも同じ推し判定
+    const e = new Client('E'); await e.open();
+    const f = new Client('F'); await f.open();
+    e.send({ type: 'join', age: 25, oshi: 'タカヤマカズミ', oshiIsOther: true, pref: 'same', agreed: true });
+    await e.waitFor('waiting');
+    f.send({ type: 'join', age: 25, oshi: 'たかやま かずみ', oshiIsOther: true, pref: 'any', agreed: true });
+    const me = await e.waitFor('matched');
+    check('その他入力の表記ゆれでも同じ推しでマッチ', me.partner.oshi === 'たかやま かずみ');
+    e.close(); f.close();
+
+    // メンバー一覧にない名前は、その他指定なしでは弾かれる
+    const g = new Client('G'); await g.open();
+    g.send({ type: 'join', age: 25, oshi: 'いおき', pref: 'any', agreed: true });
+    const gerr = await g.waitFor('error');
+    check('一覧外の推し名は選択エラーになる', /選択/.test(gerr.message));
+    g.close();
   } catch (e) {
     failed++;
     console.log('  NG  例外: ' + e.message);

@@ -19,6 +19,23 @@ const MIN_MSG_INTERVAL_MS = 1000; // 1秒に1通まで
 const MAX_NICK_LEN = 20;
 const MAX_OSHI_LEN = 30;
 
+// 現役メンバー（2026年12月時点・33名）。卒業等があったらここを更新する。
+// 伊藤理々杏は2026年12月18日に卒業セレモニー・年内卒業予定（12月12日時点では現役）。
+const MEMBERS = [
+  // 3期生
+  '伊藤理々杏', '岩本蓮加',
+  // 4期生
+  '遠藤さくら', '賀喜遥香', '金川紗耶', '黒見明香', '柴田柚菜',
+  '田村真佑', '筒井あやめ', '林瑠奈', '弓木奈於',
+  // 5期生
+  '五百城茉央', '池田瑛紗', '一ノ瀬美空', '井上和', '岡本姫奈', '小川彩',
+  '奥田いろは', '川﨑桜', '菅原咲月', '冨里奈央', '中西アルノ',
+  // 6期生
+  '愛宕心響', '大越ひなの', '小津玲奈', '海邉朱莉', '川端晃菜', '鈴木佑捺',
+  '瀬戸口心月', '長嶋凛桜', '増田三莉音', '森平麗心', '矢田萌華',
+];
+const MEMBER_SET = new Set(MEMBERS);
+
 const TOPICS = [
   '推しメンの好きなところを3つ挙げるなら？',
   '一番好きな楽曲と、その理由は？',
@@ -74,8 +91,10 @@ function cleanText(v, max) {
   return v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
 }
 
+// 「その他（卒業生など）」の自由入力用：空白除去・小文字化・カタカナ→ひらがなで表記ゆれを吸収
 function normalizeOshi(s) {
-  return s.replace(/[\s　]/g, '').toLowerCase();
+  return s.replace(/[\s　]/g, '').toLowerCase()
+    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
 
 // 年齢はそのまま出さず年代表示にする（正確な年齢はサーバーに保持しない）
@@ -126,7 +145,7 @@ function send(client, obj) {
 
 function compatible(a, b) {
   if (a.blocked.has(b.id) || b.blocked.has(a.id)) return false;
-  const sameOshi = a.oshi && b.oshi && normalizeOshi(a.oshi) === normalizeOshi(b.oshi);
+  const sameOshi = a.oshiKey && b.oshiKey && a.oshiKey === b.oshiKey;
   // どちらかが「同じ推し優先」で推しが違う場合は組まない
   if (a.pref === 'same' && a.oshi && !sameOshi) return false;
   if (b.pref === 'same' && b.oshi && !sameOshi) return false;
@@ -185,7 +204,8 @@ wss.on('connection', (ws) => {
     ws,
     state: 'idle',
     nickname: '',
-    oshi: '',
+    oshi: '', // 表示用（メンバー名 or その他の自由入力）
+    oshiKey: '', // 同じ推し判定用キー
     ageBand: '',
     pref: 'any',
     partnerId: null,
@@ -216,14 +236,24 @@ wss.on('connection', (ws) => {
           send(client, { type: 'error', message: 'このサービスは18歳以上の方のみ利用できます。年齢を正しく入力してください。' });
           return;
         }
-        const oshi = cleanText(msg.oshi, MAX_OSHI_LEN);
-        if (!oshi) {
-          send(client, { type: 'error', message: '推しメンを入力してください。' });
+        // 推しメンは現役メンバーからの選択式。「その他」の場合だけ自由入力を受け付ける
+        const oshiRaw = cleanText(msg.oshi, MAX_OSHI_LEN);
+        let oshi = '';
+        let oshiKey = '';
+        if (MEMBER_SET.has(oshiRaw)) {
+          oshi = oshiRaw;
+          oshiKey = 'm:' + oshiRaw;
+        } else if (msg.oshiIsOther === true && oshiRaw) {
+          oshi = oshiRaw;
+          oshiKey = 'o:' + normalizeOshi(oshiRaw);
+        } else {
+          send(client, { type: 'error', message: '推しメンを選択してください。' });
           return;
         }
         if (client.state === 'chatting') unpair(client, 'left');
         client.nickname = cleanText(msg.nickname, MAX_NICK_LEN);
         client.oshi = oshi;
+        client.oshiKey = oshiKey;
         client.ageBand = ageBand(age); // 正確な年齢は保持しない
         client.pref = msg.pref === 'same' ? 'same' : 'any';
         joinQueue(client);

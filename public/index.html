@@ -25,7 +25,8 @@
   #screen-register { overflow-y:auto; }
   label { display:block; font-size:13.5px; font-weight:700; margin:11px 0 5px; }
   label:first-child { margin-top:0; }
-  input[type="text"], input[type="number"] { width:100%; padding:10px 12px; font-size:16px; border:1.5px solid #ddd0e4; border-radius:10px; }
+  input[type="text"], input[type="number"], select { width:100%; padding:10px 12px; font-size:16px; border:1.5px solid #ddd0e4; border-radius:10px; }
+  select { background:#fff; appearance:auto; }
   .hint { font-size:11.5px; color:var(--muted); margin-top:3px; line-height:1.45; }
   .radio-row { display:flex; gap:10px; }
   .radio-row label { flex:1; margin:0; font-weight:400; border:1.5px solid #ddd0e4; border-radius:10px; padding:10px; text-align:center; cursor:pointer; }
@@ -88,7 +89,7 @@
     header p { display:none; }
     .card { padding:12px 14px; }
     label { margin:8px 0 4px; }
-    input[type="text"], input[type="number"] { padding:8px 11px; }
+    input[type="text"], input[type="number"], select { padding:8px 11px; }
     .rules { font-size:11.5px; line-height:1.5; margin-top:10px; padding:8px 12px; }
     .primary { padding:12px; margin-top:10px; }
     footer { font-size:9.5px; padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
@@ -109,8 +110,53 @@
     <div class="hint">18歳以上の方のみ利用できます。相手には年齢そのままではなく「20代前半」のような年代で表示されます。</div>
 
     <label for="oshi">推しメン</label>
-    <input id="oshi" type="text" maxlength="30" placeholder="例：五百城茉央">
-    <div class="hint">相手にも表示されます。</div>
+    <select id="oshi">
+      <option value="">選択してください</option>
+      <optgroup label="3期生">
+        <option value="伊藤理々杏">伊藤理々杏</option>
+        <option value="岩本蓮加">岩本蓮加</option>
+      </optgroup>
+      <optgroup label="4期生">
+        <option value="遠藤さくら">遠藤さくら</option>
+        <option value="賀喜遥香">賀喜遥香</option>
+        <option value="金川紗耶">金川紗耶</option>
+        <option value="黒見明香">黒見明香</option>
+        <option value="柴田柚菜">柴田柚菜</option>
+        <option value="田村真佑">田村真佑</option>
+        <option value="筒井あやめ">筒井あやめ</option>
+        <option value="林瑠奈">林瑠奈</option>
+        <option value="弓木奈於">弓木奈於</option>
+      </optgroup>
+      <optgroup label="5期生">
+        <option value="五百城茉央">五百城茉央</option>
+        <option value="池田瑛紗">池田瑛紗</option>
+        <option value="一ノ瀬美空">一ノ瀬美空</option>
+        <option value="井上和">井上和</option>
+        <option value="岡本姫奈">岡本姫奈</option>
+        <option value="小川彩">小川彩</option>
+        <option value="奥田いろは">奥田いろは</option>
+        <option value="川﨑桜">川﨑桜</option>
+        <option value="菅原咲月">菅原咲月</option>
+        <option value="冨里奈央">冨里奈央</option>
+        <option value="中西アルノ">中西アルノ</option>
+      </optgroup>
+      <optgroup label="6期生">
+        <option value="愛宕心響">愛宕心響</option>
+        <option value="大越ひなの">大越ひなの</option>
+        <option value="小津玲奈">小津玲奈</option>
+        <option value="海邉朱莉">海邉朱莉</option>
+        <option value="川端晃菜">川端晃菜</option>
+        <option value="鈴木佑捺">鈴木佑捺</option>
+        <option value="瀬戸口心月">瀬戸口心月</option>
+        <option value="長嶋凛桜">長嶋凛桜</option>
+        <option value="増田三莉音">増田三莉音</option>
+        <option value="森平麗心">森平麗心</option>
+        <option value="矢田萌華">矢田萌華</option>
+      </optgroup>
+      <option value="__other__">その他（卒業生など）</option>
+    </select>
+    <input id="oshi-other" class="hidden" type="text" maxlength="30" placeholder="推しメンの名前を入力" style="margin-top:8px">
+    <div class="hint">現役メンバーから選んでください。相手にも表示されます。</div>
 
     <label for="nickname">ニックネーム（任意）</label>
     <input id="nickname" type="text" maxlength="20" placeholder="空欄でもOK">
@@ -284,25 +330,33 @@ function handle(msg) {
 }
 
 // 登録フォームの有効化チェック
+function oshiValue() {
+  const sel = $('oshi').value;
+  if (sel === '__other__') return { oshi: $('oshi-other').value.trim(), oshiIsOther: true };
+  return { oshi: sel, oshiIsOther: false };
+}
 function validate() {
   const age = Number($('age').value);
   const ok = Number.isInteger(age) && age >= 18 && age <= 99
-    && $('oshi').value.trim().length > 0
+    && oshiValue().oshi.length > 0
     && $('agree').checked;
   $('start-btn').disabled = !ok;
   $('register-error').textContent =
     ($('age').value && age < 18) ? 'このサービスは18歳以上の方のみ利用できます。' : '';
 }
-for (const id of ['age', 'oshi', 'agree']) $(id).addEventListener('input', validate);
+for (const id of ['age', 'oshi', 'oshi-other', 'agree']) $(id).addEventListener('input', validate);
+$('oshi').addEventListener('change', () => {
+  $('oshi-other').classList.toggle('hidden', $('oshi').value !== '__other__');
+  validate();
+});
 
 $('start-btn').addEventListener('click', () => {
-  profile = {
+  profile = Object.assign({
     age: Number($('age').value),
-    oshi: $('oshi').value.trim(),
     nickname: $('nickname').value.trim(),
     pref: document.querySelector('input[name="pref"]:checked').value,
     agreed: true,
-  };
+  }, oshiValue());
   if (!ws || ws.readyState !== WebSocket.OPEN) connect();
   const join = () => send(Object.assign({ type: 'join' }, profile));
   if (ws.readyState === WebSocket.OPEN) join();
