@@ -36,15 +36,14 @@ npm start
 npm test
 ```
 
-## 公開する（Render 無料枠の例）
+## 公開する（Render 無料枠）
 
-1. このフォルダをGitHubのリポジトリにpushする
-2. [Render](https://render.com) のアカウントを作る（GitHub連携でOK）
-3. Renderで「New → Web Service」を選び、そのリポジトリを指定する
-   - Build Command: `npm install`
-   - Start Command: `npm start`
-   - Instance Type: Free
-4. デプロイが終わると `https://〇〇.onrender.com` のURLが発行されます。それが公開URLです
+設定は `render.yaml` に入っているので、Render側でBuild Commandなどを入力する必要はありません。
+
+1. [Render](https://render.com) のアカウントを作る（GitHub連携でOK）
+2. Renderで「New → Blueprint」を選び、`nogitalk` リポジトリを指定する
+3. Blueprint Nameはそのまま、Branchが `main` になっていることを確認して「Deploy Blueprint」
+4. デプロイが終わると `https://nogitalk.onrender.com` のようなURLが発行されます（名前が使われていたら少し変わります）。それが公開URLです
 5. 独自ドメインを使いたい場合は、Renderの Settings → Custom Domains から設定できます（ドメインの取得・費用が別途必要）
 
 ### 無料枠の注意点

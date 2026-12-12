@@ -55,7 +55,7 @@ class Client {
   try {
     // HTTP
     const html = await (await fetch(`http://127.0.0.1:${PORT}/`)).text();
-    check('トップページが返る', html.includes('乃木坂ランダムトーク'));
+    check('トップページが返る', html.includes('乃木トーーーーク！'));
     check('非公式の注意書きがある', html.includes('非公式ファンサイトであり、乃木坂46運営とは関係ありません'));
     check('登録画面（年齢・推しメン）がある', html.includes('年齢（歳）') && html.includes('推しメン'));
 

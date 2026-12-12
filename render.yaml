@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: nogitalk
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
